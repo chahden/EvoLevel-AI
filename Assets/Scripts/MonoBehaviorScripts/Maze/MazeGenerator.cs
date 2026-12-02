@@ -8,6 +8,7 @@ using UnityEngine.Serialization;
 /// Generates the maze structure using an iterative Depth-First Search algorithm,
 /// manages wall creation, and controls the progressive maze reveal animation.
 /// </summary>
+[RequireComponent(typeof(MazePathAnalyzer))]
 public class MazeGenerator : MonoBehaviour
 {
     #region Inspector Fields
@@ -43,7 +44,7 @@ public class MazeGenerator : MonoBehaviour
     [FormerlySerializedAs("revealWaveWidth")]
     [Min(0.1f)]
     [SerializeField] private float _revealWaveWidth = 2f;
-
+    
     #endregion
 
     #region Cell Structure
@@ -135,6 +136,14 @@ public class MazeGenerator : MonoBehaviour
         get { return _maze != null; }
     }
 
+    /// <summary>
+    /// Provides the grid configuration used by this maze.
+    /// </summary>
+    public GridManager GridManager
+    {
+        get { return _gridManager; }
+    }
+
     #endregion
 
     #endregion
@@ -149,26 +158,35 @@ public class MazeGenerator : MonoBehaviour
     [ContextMenu("Generate Maze")]
     public void GenerateMaze()
     {
-        if (!ValidateReferences())
-        {
-            return;
-        }
-
-        // The reveal is not complete while a new maze is being generated.
-        _isRevealComplete = false;
-
-        // Stop an existing reveal before generating another maze.
         if (_wallCreationCoroutine != null)
         {
             StopCoroutine(_wallCreationCoroutine);
             _wallCreationCoroutine = null;
         }
 
-        InitializeMaze();
+        _isRevealComplete = false;
+        _maze = null;
 
-        GenerateDFS();
+        MazePathAnalyzer _pathAnalyzer =
+            GetComponent<MazePathAnalyzer>();
 
-        PrepareWallParent();
+        if (_pathAnalyzer != null)
+        {
+            _pathAnalyzer.ResetAnalysis();
+        }
+
+        if (!ValidateReferences())
+        {
+            return;
+        }
+
+    InitializeMaze();
+
+    GenerateDFS();
+
+    PrepareWallParent();
+
+    // Keep the rest of your existing generation code here.
 
         if (Application.isPlaying)
         {
@@ -272,7 +290,6 @@ public class MazeGenerator : MonoBehaviour
         {
             for (int _y = 0; _y < _gridManager.Height; _y++)
             {
-                // Every cell starts with all four walls intact.
                 _maze[_x, _y] = new Cell();
             }
         }
@@ -299,7 +316,6 @@ public class MazeGenerator : MonoBehaviour
 
         while (_stack.Count > 0)
         {
-            // Peek returns the current cell without removing it from the stack.
             _currentCell = _stack.Peek();
 
             List<Vector2Int> _neighbors =
@@ -307,22 +323,18 @@ public class MazeGenerator : MonoBehaviour
 
             if (_neighbors.Count > 0)
             {
-                // Randomly select one available neighboring cell.
                 int _randomIndex = Random.Range(0, _neighbors.Count);
 
                 Vector2Int _nextCell = _neighbors[_randomIndex];
 
-                // Remove the shared wall to connect the two cells.
                 RemoveWall(_currentCell, _nextCell);
 
                 _maze[_nextCell.x, _nextCell.y].visited = true;
 
-                // Push the newly visited cell to continue exploring.
                 _stack.Push(_nextCell);
             }
             else
             {
-                // Backtrack when the current cell has no unvisited neighbors.
                 _stack.Pop();
             }
         }
@@ -348,13 +360,11 @@ public class MazeGenerator : MonoBehaviour
         {
             Vector2Int _neighbor = _cellPosition + _direction;
 
-            // Ignore neighbors outside the grid boundaries.
             if (!_gridManager.IsInsideGrid(_neighbor))
             {
                 continue;
             }
 
-            // Only unvisited neighbors can be explored.
             if (!_maze[_neighbor.x, _neighbor.y].visited)
             {
                 _neighbors.Add(_neighbor);
@@ -372,7 +382,6 @@ public class MazeGenerator : MonoBehaviour
     {
         Vector2Int _direction = _next - _current;
 
-        // Update both cells to keep their shared wall states synchronized.
         if (_direction == Vector2Int.up)
         {
             _maze[_current.x, _current.y].top = false;
@@ -415,7 +424,6 @@ public class MazeGenerator : MonoBehaviour
             return false;
         }
 
-        // Ensure the generated maze dimensions match the current grid.
         if (_maze.GetLength(0) != _gridManager.Width ||
             _maze.GetLength(1) != _gridManager.Height)
         {
@@ -427,7 +435,6 @@ public class MazeGenerator : MonoBehaviour
             return false;
         }
 
-        // Only the four cardinal directions are supported.
         bool _isValidDirection =
             _direction == Vector2Int.up ||
             _direction == Vector2Int.down ||
@@ -441,7 +448,6 @@ public class MazeGenerator : MonoBehaviour
 
         Vector2Int _nextCell = _currentCell + _direction;
 
-        // Movement cannot lead outside the grid.
         if (!_gridManager.IsInsideGrid(_nextCell))
         {
             return false;
@@ -449,7 +455,6 @@ public class MazeGenerator : MonoBehaviour
 
         Cell _cell = _maze[_currentCell.x, _currentCell.y];
 
-        // A movement is allowed when the corresponding wall is absent.
         if (_direction == Vector2Int.up)
         {
             return !_cell.top;
@@ -495,7 +500,6 @@ public class MazeGenerator : MonoBehaviour
         float _halfSize = _gridManager.CellSize * 0.5f;
         float _cellSize = _gridManager.CellSize;
 
-        // Top wall.
         if (_cell.top)
         {
             _walls.Add(new WallData(
@@ -505,7 +509,6 @@ public class MazeGenerator : MonoBehaviour
             ));
         }
 
-        // Right wall.
         if (_cell.right)
         {
             _walls.Add(new WallData(
@@ -515,7 +518,6 @@ public class MazeGenerator : MonoBehaviour
             ));
         }
 
-        // Create the left boundary only for the first column.
         if (_x == 0 && _cell.left)
         {
             _walls.Add(new WallData(
@@ -525,7 +527,6 @@ public class MazeGenerator : MonoBehaviour
             ));
         }
 
-        // Create the bottom boundary only for the first row.
         if (_y == 0 && _cell.bottom)
         {
             _walls.Add(new WallData(
@@ -548,7 +549,6 @@ public class MazeGenerator : MonoBehaviour
     /// </summary>
     private IEnumerator AnimateMazeGeneration()
     {
-        // Wait one frame so previously destroyed walls are removed.
         yield return null;
 
         List<WallRevealData> _revealWalls = CreateAllWallsForReveal();
@@ -572,7 +572,6 @@ public class MazeGenerator : MonoBehaviour
         List<WallRevealData> _revealWalls =
             new List<WallRevealData>();
 
-        // The reveal wave begins at the first grid cell.
         Vector2 _startPosition =
             _gridManager.GridToWorld(Vector2Int.zero);
 
@@ -595,7 +594,6 @@ public class MazeGenerator : MonoBehaviour
                     SpriteRenderer[] _renderers =
                         _wallObject.GetComponentsInChildren<SpriteRenderer>(true);
 
-                    // Calculate the wall's distance from the reveal starting point.
                     float _distance = Vector2.Distance(
                         _startPosition,
                         _wall.Position
@@ -622,7 +620,6 @@ public class MazeGenerator : MonoBehaviour
     {
         float _maxDistance = 0f;
 
-        // Find the distance of the farthest wall from the starting position.
         foreach (WallRevealData _wall in _revealWalls)
         {
             if (_wall.Distance > _maxDistance)
@@ -631,7 +628,6 @@ public class MazeGenerator : MonoBehaviour
             }
         }
 
-        // Extend the wave beyond the farthest wall to complete the reveal.
         float _totalDistance = _maxDistance + _revealWaveWidth;
 
         float _elapsedTime = 0f;
@@ -640,19 +636,16 @@ public class MazeGenerator : MonoBehaviour
         {
             _elapsedTime += Time.deltaTime;
 
-            // Calculate normalized progress over the animation duration.
             float _progress = Mathf.Clamp01(
                 _elapsedTime / _revealDuration
             );
 
-            // Smooth the animation progress for a gradual transition.
             float _smoothProgress = Mathf.SmoothStep(
                 0f,
                 1f,
                 _progress
             );
 
-            // Calculate the current radius of the expanding reveal wave.
             float _currentRadius = Mathf.Lerp(
                 0f,
                 _totalDistance,
@@ -661,7 +654,6 @@ public class MazeGenerator : MonoBehaviour
 
             foreach (WallRevealData _wall in _revealWalls)
             {
-                // Determine how much of this wall should be visible.
                 float _revealAmount = Mathf.Clamp01(
                     (_currentRadius - _wall.Distance + _revealWaveWidth)
                     / _revealWaveWidth
@@ -680,7 +672,6 @@ public class MazeGenerator : MonoBehaviour
                         continue;
                     }
 
-                    // Apply the reveal amount to the original alpha value.
                     Color _color = _wall.OriginalColors[_i];
 
                     _color.a *= _revealAmount;
@@ -692,7 +683,6 @@ public class MazeGenerator : MonoBehaviour
             yield return null;
         }
 
-        // Restore original colors when the animation finishes.
         foreach (WallRevealData _wall in _revealWalls)
         {
             for (int _i = 0; _i < _wall.Renderers.Length; _i++)
@@ -769,7 +759,6 @@ public class MazeGenerator : MonoBehaviour
             return;
         }
 
-        // Iterate backwards because child objects are being removed.
         for (int _i = _wallParent.childCount - 1; _i >= 0; _i--)
         {
             GameObject _child = _wallParent.GetChild(_i).gameObject;
@@ -803,7 +792,6 @@ public class MazeGenerator : MonoBehaviour
 
         _wall.name = "MazeWall";
 
-        // Extend the wall length to account for its thickness at the junctions.
         _wall.transform.localScale = new Vector3(
             _length + _wallThickness,
             _wallThickness,
@@ -825,82 +813,6 @@ public class MazeGenerator : MonoBehaviour
         }
 
         return _wall;
-    }
-
-    #endregion
-
-    #region Gizmos
-
-    /// <summary>
-    /// Draws the generated maze structure in the Unity Scene view
-    /// using Gizmos to visualize the remaining walls of each cell.
-    /// </summary>
-    private void OnDrawGizmos()
-    {
-        if (_maze == null || _gridManager == null)
-        {
-            return;
-        }
-
-        if (!_gridManager.IsInitialized)
-        {
-            return;
-        }
-
-        // Ensure the maze dimensions still match the grid configuration.
-        if (_maze.GetLength(0) != _gridManager.Width ||
-            _maze.GetLength(1) != _gridManager.Height)
-        {
-            return;
-        }
-
-        Gizmos.color = Color.cyan;
-
-        for (int _x = 0; _x < _gridManager.Width; _x++)
-        {
-            for (int _y = 0; _y < _gridManager.Height; _y++)
-            {
-                Vector2 _center = _gridManager.GridToWorld(
-                    new Vector2Int(_x, _y)
-                );
-
-                float _halfSize = _gridManager.CellSize * 0.5f;
-
-                Cell _cell = _maze[_x, _y];
-
-                if (_cell.top)
-                {
-                    Gizmos.DrawLine(
-                        _center + new Vector2(-_halfSize, _halfSize),
-                        _center + new Vector2(_halfSize, _halfSize)
-                    );
-                }
-
-                if (_cell.right)
-                {
-                    Gizmos.DrawLine(
-                        _center + new Vector2(_halfSize, -_halfSize),
-                        _center + new Vector2(_halfSize, _halfSize)
-                    );
-                }
-
-                if (_cell.bottom)
-                {
-                    Gizmos.DrawLine(
-                        _center + new Vector2(-_halfSize, -_halfSize),
-                        _center + new Vector2(_halfSize, -_halfSize)
-                    );
-                }
-
-                if (_cell.left)
-                {
-                    Gizmos.DrawLine(
-                        _center + new Vector2(-_halfSize, -_halfSize),
-                        _center + new Vector2(-_halfSize, _halfSize)
-                    );
-                }
-            }
-        }
     }
 
     #endregion
@@ -965,9 +877,9 @@ public class MazeGenerator : MonoBehaviour
 /// Creates a parent object when needed and removes previous wall instances
 /// before a new set of walls is generated.
 ///
-/// The Debug Visualization: OnDrawGizmos
-/// Draws the remaining walls of the generated maze in the Scene view,
-/// allowing the maze structure to be inspected visually.
+/// The Path Analysis: MazePathAnalyzer
+/// Finds the solution path, identifies nearby side branches,
+/// exposes path and branch candidate cells, and draws route gizmos.
 ///
 /// The Status Interface:
 /// IsGenerated indicates whether maze data exists.
