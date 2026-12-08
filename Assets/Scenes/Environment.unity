@@ -1177,6 +1177,7 @@ MonoBehaviour:
   _gridManager: {fileID: 872440243}
   _playerPrefab: {fileID: 789711435491105785, guid: 34a783c3f5b81fc449652c9ffe053234, type: 3}
   _landingPlatformPrefab: {fileID: 1575053649}
+  _playerSpawnDelay: 0.35
 --- !u!4 &1315515815
 Transform:
   m_ObjectHideFlags: 0
@@ -2006,6 +2007,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1246878573609868154, guid: c6b83dcc364d7124780979977e42612e, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2318643538266313141, guid: c6b83dcc364d7124780979977e42612e, type: 3}
       propertyPath: m_Name
       value: LandingPlatform

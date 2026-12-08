@@ -185,19 +185,22 @@ public class GameFlowManager : MonoBehaviour
         Debug.Log("Maze sequence completed.", this);
 
         // STEP 5: Spawn the player.
-
         _playerSpawner.SpawnPlayer(_configuration.StartCell);
 
-        if (!_playerSpawner.IsPlayerSpawned)
+        while (!_playerSpawner.IsPlayerSpawned &&
+            !_playerSpawner.HasSpawnFailed)
         {
-            Debug.LogError(
-                "GameFlowManager: Player spawning failed.",
-                this
-            );
+            yield return null;
+        }
+
+        if (_playerSpawner.HasSpawnFailed)
+        {
+            Debug.LogError("Player spawning failed.", this);
 
             _gameFlowCoroutine = null;
             yield break;
         }
+        
 
         // Wait until the player's entrance animation finishes.
 

@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 44b6955ac5c21e44d9cbd5ed87085328, type: 3}
   m_Name: PlayerEntranceSettings
   m_EditorClassIdentifier: Assembly-CSharp::PlayerEntranceSettings
-  _entranceOffsetX: 3
-  _entranceOffsetY: 3
-  _entranceDuration: 1.2
+  _entranceOffsetX: 0
+  _entranceOffsetY: -1.5
+  _entranceDuration: 0.7
